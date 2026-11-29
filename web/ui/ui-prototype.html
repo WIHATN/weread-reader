@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WeRead Reader · 界面样板工作台</title>
+<style>
+  /* Prototype-only page chrome. Every value comes from design tokens set on :root by the script below. */
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: var(--wrr-font-ui); font-size: var(--wrr-fs-md); }
+  * { box-sizing: border-box; }
+
+  /* ---------- simulated 32px native titlebar ---------- */
+  .pt-titlebar {
+    position: fixed; top: 0; left: 0; right: 0; height: var(--wrr-titlebar-height); z-index: 10;
+    display: flex; align-items: stretch; user-select: none;
+    background: var(--pt-tb-bg); color: var(--pt-tb-fg); border-bottom: var(--wrr-hairline) solid var(--pt-tb-border);
+    transition: transform var(--wrr-motion-normal) var(--wrr-ease-out);
+  }
+  .pt-tb-btn {
+    display: inline-flex; align-items: center; gap: var(--wrr-space-xs); padding: 0 var(--wrr-space-md);
+    border: 0; background: transparent; color: var(--pt-tb-fg); font: inherit; font-size: var(--wrr-fs-sm); cursor: default; outline: none;
+    transition: background-color var(--wrr-motion-fast) var(--wrr-ease-standard);
+  }
+  .pt-tb-btn svg { width: var(--wrr-icon-size-sm); height: var(--wrr-icon-size-sm); }
+  .pt-tb-btn:hover { background: var(--pt-tb-hover); }
+  .pt-tb-btn:active { background: var(--pt-tb-pressed); }
+  .pt-tb-btn[aria-pressed="true"] { background: var(--pt-tb-active); color: var(--pt-tb-active-fg); }
+  .pt-tb-btn:focus-visible { box-shadow: inset 0 0 0 var(--wrr-focus-ring) var(--pt-tb-accent); }
+  .pt-tb-title { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 var(--pt-title-px); color: var(--pt-tb-fg-muted); font-size: var(--pt-tb-font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pt-tb-sep { width: var(--wrr-hairline); margin: var(--pt-sep-my) var(--pt-sep-mx); background: var(--pt-tb-border); }
+  .pt-shelf { padding: 0 var(--pt-shelf-px); gap: var(--pt-shelf-gap); font-size: var(--pt-tb-font); }
+  .pt-tool { width: var(--pt-tool-w); justify-content: center; padding: 0; }
+  .pt-cap { width: var(--pt-cap-w); justify-content: center; padding: 0; }
+  .pt-cap svg { width: var(--pt-cap-glyph); height: var(--pt-cap-glyph); }
+  .pt-cap.pt-close:hover { background: var(--pt-tb-close-bg); color: var(--pt-tb-close-fg); }
+  body.pt-zen .pt-titlebar { transform: translateY(-100%); }
+  body.pt-zen.pt-reveal .pt-titlebar { transform: none; box-shadow: var(--wrr-shadow-toolbar); }
+
+  /* ---------- simulated WebView reading area (two-layer paper) ---------- */
+  .pt-reader {
+    position: fixed; top: var(--wrr-titlebar-height); left: 0; right: 0; bottom: 0; overflow-y: auto;
+    background: var(--pt-gutter); scrollbar-width: thin; scrollbar-color: var(--wrr-border-strong) transparent;
+  }
+  body.pt-zen .pt-reader { top: 0; }
+  #wrr-ui-root { top: var(--wrr-titlebar-height) !important; }
+  body.pt-zen #wrr-ui-root { top: 0 !important; }
+  .pt-card {
+    position: relative; margin: 0 auto; min-height: 100%;
+    max-width: var(--pt-card-max); background: var(--pt-card); color: var(--pt-ink);
+    padding: var(--pt-m-top) var(--pt-m-h) calc(var(--pt-m-bottom) + var(--wrr-statusbar-height));
+  }
+  .pt-grain { position: fixed; top: var(--wrr-titlebar-height); left: 0; right: 0; bottom: 0; pointer-events: none; background-image: var(--pt-grain-img); opacity: var(--pt-grain); }
+  .pt-warmth { position: fixed; inset: 0; pointer-events: none; background: var(--pt-warmth-color); mix-blend-mode: var(--pt-warmth-blend); opacity: var(--pt-warmth); }
+  body.pt-zen .pt-grain { top: 0; }
+  .pt-content { font-family: var(--pt-font-body); font-size: var(--pt-fs); line-height: var(--pt-lh); -webkit-text-stroke: var(--pt-stroke) currentColor; }
+  .pt-content.pt-double { column-count: 2; column-gap: var(--pt-gap); }
+  .pt-content h1 { font-family: var(--pt-font-heading); font-size: 1.5em; font-weight: var(--wrr-fw-semibold); line-height: 1.4; margin: 0 0 1.2em; text-indent: 0; column-span: all; }
+  .pt-content p { margin: 0 0 var(--pt-ps); text-indent: var(--pt-indent); }
+  .pt-content p:last-child { margin-bottom: 0; }
+  .pt-hl-yellow { background: linear-gradient(transparent 62%, #F5D76E 62%); color: inherit; }
+  .pt-hl-wave { text-decoration: underline wavy #3C8DD9; text-underline-offset: 0.25em; }
+  .pt-figure { margin: 0 0 var(--pt-ps); text-align: center; break-inside: avoid; }
+  .pt-figure img { max-width: 100%; height: auto; }
+  .pt-figure figcaption { font-size: 0.8em; opacity: 0.7; text-indent: 0; }
+  body.pt-dark.pt-invert .pt-figure img { filter: var(--pt-dark-image-filter); }
+
+  /* ---------- workbench (prototype tooling, bottom-left) ---------- */
+  .pt-bench {
+    position: fixed; left: var(--wrr-space-lg); bottom: calc(var(--wrr-statusbar-height) + var(--wrr-space-lg)); z-index: 5;
+    width: calc(var(--wrr-panel-width) - var(--wrr-space-xxl)); max-height: calc(100% - var(--wrr-titlebar-height) - var(--wrr-statusbar-height) - 2 * var(--wrr-space-lg));
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--wrr-bg-surface); color: var(--wrr-text-primary);
+    border: var(--wrr-hairline) solid var(--wrr-border-default); border-radius: var(--wrr-radius-lg); box-shadow: var(--wrr-shadow-panel);
+  }
+  .pt-bench header { display: flex; align-items: center; gap: var(--wrr-space-sm); padding: var(--wrr-space-sm) var(--wrr-space-sm) var(--wrr-space-sm) var(--wrr-space-md); border-bottom: var(--wrr-hairline) solid var(--wrr-border-subtle); }
+  .pt-bench h2 { flex: 1; margin: 0; font-size: var(--wrr-fs-md); font-weight: var(--wrr-fw-semibold); }
+  .pt-bench[data-collapsed="true"] .pt-bench-body { display: none; }
+  .pt-bench-body { overflow-y: auto; padding: var(--wrr-space-md); display: flex; flex-direction: column; gap: var(--wrr-space-md); scrollbar-width: thin; }
+  .pt-bench h3 { margin: 0 0 var(--wrr-space-xs); font-size: var(--wrr-fs-sm); font-weight: var(--wrr-fw-semibold); color: var(--wrr-text-secondary); }
+  .pt-row { display: flex; flex-wrap: wrap; gap: var(--wrr-space-xs); align-items: center; }
+  .pt-row.pt-col { flex-direction: column; align-items: stretch; }
+  .pt-btn {
+    height: var(--wrr-control-height-sm); padding: 0 var(--wrr-space-sm); font: inherit; font-size: var(--wrr-fs-sm);
+    border: var(--wrr-hairline) solid var(--wrr-border-default); border-radius: var(--wrr-radius-sm);
+    background: var(--wrr-bg-elevated); color: var(--wrr-text-primary); cursor: pointer; outline: none;
+  }
+  .pt-btn:hover { background: var(--wrr-bg-hover); border-color: var(--wrr-border-strong); }
+  .pt-btn:active { background: var(--wrr-bg-pressed); }
+  .pt-btn[aria-pressed="true"] { background: var(--wrr-bg-selected); border-color: var(--wrr-accent); color: var(--wrr-accent); }
+  .pt-btn:focus-visible { outline: var(--wrr-focus-ring) solid var(--wrr-border-focus); outline-offset: var(--wrr-hairline); }
+  .pt-icon-btn { width: var(--wrr-control-height-sm); padding: 0; display: inline-flex; align-items: center; justify-content: center; border-color: transparent; background: transparent; }
+  .pt-icon-btn svg { width: var(--wrr-icon-size-sm); height: var(--wrr-icon-size-sm); }
+  .pt-field { display: flex; align-items: center; gap: var(--wrr-space-sm); font-size: var(--wrr-fs-sm); color: var(--wrr-text-secondary); }
+  .pt-field input[type="text"] { flex: 1; min-width: 0; height: var(--wrr-control-height-sm); padding: 0 var(--wrr-space-xs); font: inherit; border: var(--wrr-hairline) solid var(--wrr-border-default); border-radius: var(--wrr-radius-sm); background: var(--wrr-bg-elevated); color: var(--wrr-text-primary); }
+  .pt-field input[type="range"] { flex: 1; accent-color: var(--wrr-accent); }
+  .pt-field input[type="checkbox"] { accent-color: var(--wrr-accent); margin: 0; }
+  .pt-diag { margin: 0; font-family: var(--wrr-font-mono); font-size: var(--wrr-fs-xs); line-height: 1.5; color: var(--wrr-text-secondary); white-space: pre-wrap; }
+  .pt-diag b { color: var(--wrr-text-primary); font-weight: var(--wrr-fw-medium); }
+  .pt-diag .pt-bad { color: var(--wrr-danger); }
+  .pt-log { margin: 0; padding: 0; list-style: none; font-family: var(--wrr-font-mono); font-size: var(--wrr-fs-xs); color: var(--wrr-text-muted); max-height: calc(var(--wrr-control-height) * 4); overflow-y: auto; }
+  .pt-log li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+  <header class="pt-titlebar" id="pt-titlebar">
+    <button class="pt-tb-btn pt-shelf" id="pt-shelf" type="button" title="返回书架"></button>
+    <div class="pt-tb-title" id="pt-title">故乡 · 鲁迅《呐喊》</div>
+    <button class="pt-tb-btn pt-tool" id="pt-tb-toolbar" type="button" title="阅读工具栏 (Alt+S)"></button>
+    <button class="pt-tb-btn pt-tool" id="pt-tb-pin" type="button" aria-pressed="false" title="窗口置顶"></button>
+    <button class="pt-tb-btn pt-tool" id="pt-tb-zen" type="button" aria-pressed="false" title="禅模式 (F11)"></button>
+    <div class="pt-tb-sep"></div>
+    <button class="pt-tb-btn pt-cap" id="pt-cap-min" type="button" title="最小化"></button>
+    <button class="pt-tb-btn pt-cap" id="pt-cap-max" type="button" title="最大化"></button>
+    <button class="pt-tb-btn pt-cap pt-close" id="pt-cap-close" type="button" title="关闭"></button>
+  </header>
+
+  <main class="pt-reader" id="pt-reader">
+    <article class="pt-card">
+      <div class="pt-content" id="pt-content">
+        <h1>故乡</h1>
+        <p>我冒了严寒，回到相隔二千余里，别了二十余年的故乡去。</p>
+        <p>时候既然是深冬；渐近故乡时，天气又阴晦了，冷风吹进船舱中，呜呜的响，从篷隙向外一望，苍黄的天底下，远近横着几个萧索的荒村，没有一些活气。我的心禁不住悲凉起来了。</p>
+        <p>阿！这不是我二十年来时时记得的故乡？</p>
+        <p>我所记得的故乡全不如此。我的故乡好得多了。但要我记起他的美丽，说出他的佳处来，却又没有影像，没有言辞了。仿佛也就如此。于是我自己解释说：<span class="pt-hl-yellow">故乡本也如此，——虽然没有进步，也未必有如我所感的悲凉</span>，这只是我自己心情的改变罢了，因为我这次回乡，本没有什么好心绪。</p>
+        <figure class="pt-figure">
+          <img id="pt-figure-img" alt="应力应变示意图" width="320" height="150">
+          <figcaption>图 1　线弹性段 σ = Eε（深色主题下可一键反色）</figcaption>
+        </figure>
+        <p>我这次是专为了别他而来的。我们多年聚族而居的老屋，已经公同卖给别姓了，交屋的期限，只在本年，所以必须赶在正月初一以前，永别了熟识的老屋，而且远离了熟识的故乡，搬家到我在谋食的异地去。</p>
+        <p>第二日清早晨我到了我家的门口了。瓦楞上许多枯草的断茎当风抖着，正在说明这老屋难免易主的原因。几房的本家大约已经搬走了，所以很寂静。</p>
+        <p>这时候，我的脑里忽然闪出一幅神异的图画来：深蓝的天空中挂着一轮金黄的圆月，下面是海边的沙地，都种着一望无际的碧绿的西瓜，其间有一个十一二岁的少年，项带银圈，手捏一柄钢叉，向一匹猹尽力的刺去，那猹却将身一扭，反从他的胯下逃走了。</p>
+        <p><span class="pt-hl-wave">希望是本无所谓有，无所谓无的。这正如地上的路；其实地上本没有路，走的人多了，也便成了路。</span>The road is made by walking — 1921.</p>
+      </div>
+    </article>
+  </main>
+  <div class="pt-grain" aria-hidden="true"></div>
+  <div class="pt-warmth" aria-hidden="true"></div>
+
+  <aside class="pt-bench" id="pt-bench" data-collapsed="false" aria-label="样板工作台">
+    <header><h2>样板工作台</h2><button class="pt-btn pt-icon-btn" id="pt-bench-toggle" type="button" aria-label="折叠工作台"></button></header>
+    <div class="pt-bench-body">
+      <section><h3>主题快切</h3><div class="pt-row" id="pt-themes"></div></section>
+      <section><h3>工具栏与面板</h3>
+        <div class="pt-row">
+          <button class="pt-btn" type="button" data-act="toolbar">显隐工具栏 Alt+S</button>
+          <button class="pt-btn" type="button" data-panel="layout">排版</button>
+          <button class="pt-btn" type="button" data-panel="font">字体</button>
+          <button class="pt-btn" type="button" data-panel="theme">主题</button>
+          <button class="pt-btn" type="button" data-panel="preset">预设</button>
+        </div>
+      </section>
+      <section><h3>模拟阅读状态</h3>
+        <div class="pt-row pt-col">
+          <label class="pt-field">章节 <input type="text" id="pt-chapter" value="第二章　故乡"></label>
+          <label class="pt-field">进度 <input type="range" id="pt-progress" min="0" max="100" value="42"></label>
+          <label class="pt-field"><input type="checkbox" id="pt-native" checked> 原生目录 / 笔记可用</label>
+          <label class="pt-field"><input type="checkbox" id="pt-narrow"> 模拟窄窗（双栏自动回落单栏）</label>
+          <label class="pt-field"><input type="checkbox" id="pt-reduce"> 模拟「减少动画」</label>
+        </div>
+      </section>
+      <section><h3>诊断（工具栏显隐不应增加 resize）</h3><pre class="pt-diag" id="pt-diag"></pre></section>
+      <section><h3>controller 调用记录</h3><ul class="pt-log" id="pt-log"></ul></section>
+    </div>
+  </aside>
+
+  <script src="../selectors.js"></script>
+  <script src="../design-tokens.js"></script>
+  <script src="icons.js"></script>
+  <script src="styles.js"></script>
+  <script src="weread-harmonize.js"></script>
+  <script src="toolbar-ui.js"></script>
+  <script>
+  /* Mock ReaderController (Contract 2) driving the real toolbar-ui.js against a simulated two-layer page. */
+  (function () {
+    "use strict";
+    var T = window.__WRR_TOKENS__;
+    var I = window.__WRR_UI__.icons;
+    var $ = function (id) { return document.getElementById(id); };
+    var rootStyle = document.documentElement.style;
+    function setVars(vars) { Object.keys(vars).forEach(function (k) { rootStyle.setProperty(k, vars[k]); }); }
+    function clone(o) { return JSON.parse(JSON.stringify(o)); }
+    function merge(target, patch) {
+      Object.keys(patch).forEach(function (k) {
+        var v = patch[k];
+        if (v && typeof v === "object" && !Array.isArray(v)) { if (!target[k] || typeof target[k] !== "object") target[k] = {}; merge(target[k], v); }
+        else target[k] = v;
+      });
+      return target;
+    }
+    setVars(T.toStaticCssVariables());
+    setVars({ "--pt-warmth-color": T.filters.warmthColor, "--pt-warmth-blend": T.filters.warmthBlendMode, "--pt-dark-image-filter": T.filters.darkImageFilter });
+    // Simulated titlebar geometry comes from the same chromeSpec the native host draws with.
+    var CS = T.chromeSpec;
+    setVars({
+      "--pt-tb-font": CS.font.sizePx + "px", "--pt-shelf-px": CS.leading.shelfButton.paddingXPx + "px", "--pt-shelf-gap": CS.leading.shelfButton.iconLabelGapPx + "px",
+      "--pt-title-px": CS.title.paddingXPx + "px", "--pt-tool-w": CS.toolButtons.widthPx + "px", "--pt-cap-w": CS.captionButtons.widthPx + "px",
+      "--pt-cap-glyph": (CS.captionButtons.glyphSizePx * 1.6) + "px", "--pt-sep-my": CS.separator.marginYPx + "px", "--pt-sep-mx": CS.separator.marginXPx + "px"
+    });
+
+    // ---------- figure: black line drawing on transparent (tests dark-mode inversion) ----------
+    var fig = "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='150' viewBox='0 0 320 150' fill='none' stroke='#111' stroke-width='1.5' font-family='Georgia,serif' font-size='14'>" +
+      "<path d='M40 130H300M40 130V12'/><path d='M40 130L150 50Q190 24 250 22'/><path d='M150 50V130' stroke-dasharray='4 4'/>" +
+      "<text x='290' y='146' fill='#111' stroke='none'>ε</text><text x='22' y='20' fill='#111' stroke='none'>σ</text>" +
+      "<text x='70' y='70' fill='#111' stroke='none'>σ = Eε</text><circle cx='150' cy='50' r='3' fill='#C0392B' stroke='none'/></svg>";
+    $("pt-figure-img").src = "data:image/svg+xml," + encodeURIComponent(fig);
+
+    // ---------- mock state ----------
+    var fonts = [
+      ["LXGW WenKai", "霞鹜文楷", "user"], ["Source Han Serif SC", "思源宋体", "user"], ["Microsoft YaHei", "微软雅黑", "system"],
+      ["SimSun", "宋体", "system"], ["KaiTi", "楷体", "system"], ["FangSong", "仿宋", "system"], ["DengXian", "等线", "system"],
+      ["Georgia", "Georgia", "system"], ["Cambria", "Cambria", "system"], ["Palatino Linotype", "Palatino Linotype", "system"],
+      ["Times New Roman", "Times New Roman", "system"], ["Constantia", "Constantia", "system"], ["Segoe UI", "Segoe UI", "system"], ["Consolas", "Consolas", "system"]
+    ].map(function (f) {
+      var host = f[2] === "user" ? "https://localfonts-user.wereadreader.internal/" : "https://localfonts-sys.wereadreader.internal/";
+      return { family: f[0], displayName: f[1], fileName: f[0].replace(/ /g, "") + ".ttf", scope: f[2], url: host + f[0].replace(/ /g, "") + ".ttf", format: "truetype" };
+    });
+    var config = clone(T.defaultConfig);
+    config.presets = [
+      { id: "builtin-original", name: "羊皮纸阅读", builtIn: true, typography: clone(T.defaultConfig.typography), layout: clone(T.defaultConfig.layout), theme: clone(T.defaultConfig.theme) },
+      { id: "user-night", name: "夜读宋体", builtIn: false, typography: { zhFont: "SimSun", lineHeight: 2.0 }, layout: {}, theme: { mode: "preset", presetId: "soft-dark", cardBackground: "#25231F", gutterBackground: "#1B1A17", inkColor: "#CEC6B8" } }
+    ];
+    var state = {
+      config: config,
+      fonts: fonts,
+      shellState: { alwaysOnTop: false, zenMode: false, maximized: false, suspended: false },
+      readerMeta: { isReaderPage: true, chapterTitle: "第二章　故乡", progressText: "42%", progressPercent: 42, effectiveColumnMode: "single", columnLocked: false, autoScrolling: false, autoFlipping: false, nativeTocAvailable: true, nativeNotesAvailable: true }
+    };
+    var listeners = [];
+    var diag = { engineResizeCount: 0, canvasRedrawCount: 0, anchorRestoreCount: 0 };
+    var windowResizeEvents = 0;
+    var narrow = false;
+    window.addEventListener("resize", function () { windowResizeEvents += 1; recomputeColumns(); });
+
+    function log(text) {
+      var li = document.createElement("li");
+      li.textContent = new Date().toTimeString().slice(0, 8) + "  " + text;
+      li.title = text;
+      $("pt-log").insertBefore(li, $("pt-log").firstChild);
+      while ($("pt-log").children.length > 30) $("pt-log").lastChild.remove();
+    }
+    function emit(event, detail) {
+      var snap = clone(state);
+      listeners.slice().forEach(function (fn) { fn(event, snap, detail); });
+      renderDiag();
+    }
+    function recomputeColumns() {
+      var lay = state.config.layout;
+      var eff = lay.columnMode === "double" && !lay.columnLocked && (narrow || window.innerWidth < lay.autoSingleColumnWidthPx) ? "single" : lay.columnMode;
+      state.readerMeta.columnLocked = !!lay.columnLocked;
+      if (eff !== state.readerMeta.effectiveColumnMode) {
+        state.readerMeta.effectiveColumnMode = eff;
+        if (eff === "double") state.readerMeta.autoScrolling = false; else state.readerMeta.autoFlipping = false;
+        applyPage(state.config);
+        emit("readerMeta:changed");
+      }
+    }
+
+    // ---------- simulated page rendering ----------
+    function fam(n) { return '"' + n.replace(/"/g, "") + '"'; }
+    function applyVisual(cfg) {
+      var th = cfg.theme;
+      var s = T.resolveThemeSurface(th);
+      setVars(T.toCssVariables(s.ui));
+      var c = s.chrome;
+      setVars({
+        "--pt-tb-bg": c.titlebarBg, "--pt-tb-border": c.titlebarBorder, "--pt-tb-fg": c.titlebarFg, "--pt-tb-fg-muted": c.titlebarFgMuted,
+        "--pt-tb-hover": c.titlebarHoverBg, "--pt-tb-pressed": c.titlebarPressedBg, "--pt-tb-active": c.titlebarActiveBg,
+        "--pt-tb-active-fg": c.titlebarActiveFg, "--pt-tb-close-bg": c.closeHoverBg, "--pt-tb-close-fg": c.closeHoverFg, "--pt-tb-accent": c.accent,
+        "--pt-card": s.cardBackground, "--pt-gutter": s.gutterBackground, "--pt-ink": s.inkColor,
+        "--pt-grain": String(th.paperGrainOpacity), "--pt-grain-img": T.paperGrainDataUri(s.isDark), "--pt-warmth": String(th.warmthOverlayOpacity),
+        "--pt-stroke": cfg.typography.strokeWeight + "px"
+      });
+      document.body.classList.toggle("pt-dark", s.isDark);
+      document.body.classList.toggle("pt-invert", !!th.invertDarkImages);
+      var style = document.getElementById("pt-harmonize") || document.head.appendChild(Object.assign(document.createElement("style"), { id: "pt-harmonize" }));
+      style.textContent = window.__WRR_UI__.buildHarmonizeCss(T, th);
+    }
+    function applyPage(cfg) {
+      var t = cfg.typography, lay = cfg.layout;
+      var fs = 18 * t.fontScalePercent / 100;
+      var dbl = state.readerMeta.effectiveColumnMode === "double";
+      setVars({
+        "--pt-font-body": fam(t.enFont) + ", " + fam(t.zhFont) + ", serif", "--pt-font-heading": fam(t.headingFont) + ", " + fam(t.zhFont) + ", serif",
+        "--pt-fs": fs + "px", "--pt-lh": String(t.lineHeight), "--pt-ps": t.paragraphSpacingEm + "em", "--pt-indent": t.firstLineIndentEm + "em",
+        "--pt-m-top": lay.marginTopPx + "px", "--pt-m-bottom": lay.marginBottomPx + "px", "--pt-m-h": lay.marginHorizontalPx + "px",
+        "--pt-gap": lay.columnGapPx + "px", "--pt-card-max": dbl ? "none" : "calc(" + (lay.maxLineWidthEm * fs) + "px + " + (2 * lay.marginHorizontalPx) + "px)"
+      });
+      $("pt-content").classList.toggle("pt-double", dbl);
+      applyVisual(cfg);
+    }
+    function short(o) { var s = JSON.stringify(o); return s.length > 90 ? s.slice(0, 88) + "…" : s; }
+
+    var controller = {
+      getState: function () { return clone(state); },
+      subscribe: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (x) { return x !== fn; }); }; },
+      previewVisual: function (patch) { applyVisual(merge(clone(state.config), patch)); },
+      commitConfig: function (patch, options) {
+        var o = options || {};
+        merge(state.config, patch);
+        if (o.reflow) { diag.engineResizeCount += 1; diag.canvasRedrawCount += 1; diag.anchorRestoreCount += 1; }
+        recomputeColumns();
+        applyPage(state.config);
+        log("commitConfig " + short(patch) + (o.reflow ? "  [reflow]" : ""));
+        emit("state:changed");
+      },
+      applyThemePreset: function (id) {
+        var p = T.getThemePreset(id);
+        if (!p) throw new Error("unknown theme " + id);
+        merge(state.config.theme, { mode: "preset", presetId: id, cardBackground: p.cardBackground, gutterBackground: p.gutterBackground, inkColor: p.inkColor, paperGrainOpacity: p.paperGrainOpacity, warmthOverlayOpacity: p.warmthOverlayOpacity, invertDarkImages: p.invertDarkImages });
+        state.config.activePresetId = id;
+        applyPage(state.config); log("applyThemePreset " + id); emit("state:changed");
+      },
+      applyPreset: function (id) {
+        var p = state.config.presets.filter(function (x) { return x.id === id; })[0];
+        merge(state.config, { typography: p.typography, layout: p.layout, theme: p.theme });
+        state.config.activePresetId = id;
+        diag.engineResizeCount += 1;
+        recomputeColumns(); applyPage(state.config); log("applyPreset " + id); emit("state:changed");
+      },
+      savePreset: function (name, overwriteId) {
+        var snap = { typography: clone(state.config.typography), layout: clone(state.config.layout), theme: clone(state.config.theme) };
+        if (overwriteId) merge(state.config.presets.filter(function (x) { return x.id === overwriteId; })[0], snap);
+        else { overwriteId = "user-" + Date.now(); state.config.presets.push(merge({ id: overwriteId, name: name, builtIn: false }, snap)); }
+        state.config.activePresetId = overwriteId;
+        log("savePreset " + name); emit("state:changed");
+      },
+      deletePreset: function (id) {
+        state.config.presets = state.config.presets.filter(function (x) { return x.id !== id; });
+        if (state.config.activePresetId === id) state.config.activePresetId = "warm-paper";
+        log("deletePreset " + id); emit("state:changed");
+      },
+      resetToOriginal: function () {
+        var keep = { presets: state.config.presets, shell: state.config.shell };
+        state.config = merge(clone(T.defaultConfig), keep);
+        diag.engineResizeCount += 1;
+        recomputeColumns(); applyPage(state.config); log("resetToOriginal"); emit("state:changed");
+      },
+      triggerNativeToc: function () { log("triggerNativeToc"); return state.readerMeta.nativeTocAvailable ? { ok: true } : { ok: false, reason: "未找到微信读书目录按钮" }; },
+      triggerNativeNotes: function () { log("triggerNativeNotes"); return state.readerMeta.nativeNotesAvailable ? { ok: true } : { ok: false, reason: "未找到微信读书笔记按钮" }; },
+      toggleAutoScroll: function () { state.readerMeta.autoScrolling = !state.readerMeta.autoScrolling; log("toggleAutoScroll"); emit("readerMeta:changed"); },
+      toggleAutoFlip: function () { state.readerMeta.autoFlipping = !state.readerMeta.autoFlipping; log("toggleAutoFlip"); emit("readerMeta:changed"); },
+      setColumnLock: function (locked) { state.config.layout.columnLocked = locked; recomputeColumns(); log("setColumnLock " + locked); emit("state:changed"); },
+      toggleAlwaysOnTop: function () { state.shellState.alwaysOnTop = !state.shellState.alwaysOnTop; state.config.shell.alwaysOnTop = state.shellState.alwaysOnTop; syncTitlebar(); log("toggleAlwaysOnTop"); emit("shell:changed"); },
+      toggleZenMode: function () { state.shellState.zenMode = !state.shellState.zenMode; document.body.classList.toggle("pt-zen", state.shellState.zenMode); syncTitlebar(); log("toggleZenMode"); emit("shell:changed"); },
+      navigateShelf: function () { log("navigateShelf"); },
+      setBossKey: function (k) { state.config.shell.bossKey = k; log("setBossKey " + k); emit("state:changed"); },
+      requestFontsRefresh: function () { log("requestFontsRefresh"); setTimeout(function () { emit("fonts:changed"); }, 400); },
+      getDiagnostics: function () { return clone(diag); }
+    };
+
+    // ---------- titlebar ----------
+    function iconInto(id, name, text) { var b = $(id); b.innerHTML = I.render(name, 16); if (text) b.appendChild(document.createTextNode(text)); }
+    iconInto("pt-shelf", "shelf", "书架"); iconInto("pt-tb-toolbar", "toolbar"); iconInto("pt-tb-pin", "pin"); iconInto("pt-tb-zen", "fullscreen");
+    iconInto("pt-cap-min", "winMinimize"); iconInto("pt-cap-max", "winMaximize"); iconInto("pt-cap-close", "close");
+    iconInto("pt-bench-toggle", "chevronDown");
+    function syncTitlebar() {
+      $("pt-tb-pin").setAttribute("aria-pressed", String(state.shellState.alwaysOnTop));
+      $("pt-tb-zen").setAttribute("aria-pressed", String(state.shellState.zenMode));
+    }
+    $("pt-shelf").addEventListener("click", function () { controller.navigateShelf(); });
+    $("pt-tb-toolbar").addEventListener("click", function () { log("host:command toggleToolbar"); emit("command:toggleToolbar"); });
+    $("pt-tb-pin").addEventListener("click", function () { controller.toggleAlwaysOnTop(); });
+    $("pt-tb-zen").addEventListener("click", function () { controller.toggleZenMode(); });
+    document.addEventListener("mousemove", function (e) {
+      if (!state.shellState.zenMode) return;
+      var near = e.clientY <= 6 || (document.body.classList.contains("pt-reveal") && e.clientY <= T.layout.titlebarHeightPx);
+      document.body.classList.toggle("pt-reveal", near);
+    });
+
+    // ---------- mount the real UI ----------
+    applyPage(state.config);
+    var ui = window.__WRR_UI__.mount(controller);
+    window.__WRR_PROTO__ = {
+      ui: ui,
+      controller: controller,
+      // Simulates host:fontsUpdated with an arbitrary FontEntry list (e.g. 300 real Windows fonts).
+      setFonts: function (list) { state.fonts = list; emit("fonts:changed"); }
+    };
+    if (window.innerWidth < 900) { $("pt-bench").dataset.collapsed = "true"; iconInto("pt-bench-toggle", "chevronUp"); }
+
+    // Bootstrap-equivalent shortcuts: Alt+S toggles the toolbar, F11 toggles zen.
+    window.addEventListener("keydown", function (e) {
+      if (e.altKey && !e.ctrlKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); ui.toggleToolbar(); }
+      else if (e.key === "F11") { e.preventDefault(); controller.toggleZenMode(); }
+    });
+
+    // ---------- workbench ----------
+    T.themePresets.forEach(function (p) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "pt-btn"; b.textContent = p.name; b.dataset.theme = p.id;
+      b.addEventListener("click", function () { controller.applyThemePreset(p.id); });
+      $("pt-themes").appendChild(b);
+    });
+    listeners.push(function (ev, s) {
+      Array.prototype.forEach.call($("pt-themes").children, function (b) {
+        b.setAttribute("aria-pressed", String(s.config.theme.mode === "preset" && s.config.theme.presetId === b.dataset.theme));
+      });
+    });
+    document.querySelector("[data-act='toolbar']").addEventListener("click", function () { ui.toggleToolbar(); });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (b) {
+      b.addEventListener("click", function (e) { e.stopPropagation(); ui.openPanel(b.dataset.panel); });
+    });
+    $("pt-bench-toggle").addEventListener("click", function () {
+      var bench = $("pt-bench"), c = bench.dataset.collapsed !== "true";
+      bench.dataset.collapsed = String(c);
+      iconInto("pt-bench-toggle", c ? "chevronUp" : "chevronDown");
+    });
+    $("pt-chapter").addEventListener("input", function (e) { state.readerMeta.chapterTitle = e.target.value; emit("readerMeta:changed"); });
+    $("pt-progress").addEventListener("input", function (e) { var v = Number(e.target.value); state.readerMeta.progressPercent = v; state.readerMeta.progressText = v + "%"; emit("readerMeta:changed"); });
+    $("pt-native").addEventListener("change", function (e) { state.readerMeta.nativeTocAvailable = state.readerMeta.nativeNotesAvailable = e.target.checked; emit("readerMeta:changed"); });
+    $("pt-narrow").addEventListener("change", function (e) { narrow = e.target.checked; recomputeColumns(); });
+    $("pt-reduce").addEventListener("change", function (e) {
+      var root = document.getElementById("wrr-ui-root");
+      if (e.target.checked) root.setAttribute("data-motion", "reduce"); else root.removeAttribute("data-motion");
+    });
+
+    function rectText(r) { return r ? Math.round(r.left) + "," + Math.round(r.top) + " " + Math.round(r.width) + "×" + Math.round(r.height) : "—"; }
+    function renderDiag() {
+      var g = ui.getGeometry(), u = ui.getUIState(), d = controller.getDiagnostics();
+      var out = g.panelRect && (g.panelRect.left < 0 || g.panelRect.top < 0 || g.panelRect.right > window.innerWidth || g.panelRect.bottom > window.innerHeight);
+      $("pt-diag").innerHTML =
+        "window resize 事件 <b>" + windowResizeEvents + "</b>   引擎重排 <b>" + d.engineResizeCount + "</b>\n" +
+        "工具栏 <b>" + (u.toolbarVisible ? "显示" : "隐藏") + "</b>   面板 <b>" + (u.activePanel || "—") + "</b>   状态条 <b>" + (u.statusBarVisible ? "显示" : "隐藏") + "</b>\n" +
+        "toolbar " + rectText(g.toolbarRect) + "\npanel   " + rectText(g.panelRect) + (g.panelRect ? (out ? "  <span class='pt-bad'>越界</span>" : "  在窗口内") : "") + "\n" +
+        "status  " + rectText(g.statusBarRect);
+    }
+    setInterval(renderDiag, 300);
+    renderDiag();
+  })();
+  </script>
+</body>
+</html>

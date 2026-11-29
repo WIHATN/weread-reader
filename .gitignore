@@ -1,0 +1,16 @@
+# 编译产物与校验临时文件
+bin/
+WeReadReader.*.dll
+*.exe
+*.pdb
+
+# 第三方 WebView2 SDK（按 README 从 NuGet 拉取到 vendor/webview2）
+vendor/
+
+# 运行期日志与系统杂项
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
